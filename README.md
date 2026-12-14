@@ -49,7 +49,7 @@ For video-to-GIF conversions on X, the extension preserves the aspect ratio, lim
 
 ### Record SoundCloud tab audio in Chrome
 
-When only protected streams are listed, **↓ Audio** may change to **● Record** with the track length. This optional mode saves a real-time recording as M4A. It works only when the browser allows tab audio capture.
+When only protected streams are listed, **↓ Audio** may change to **● Record** with the track length. This optional mode saves a real-time recording as M4A, or Opus when the browser lacks an AAC encoder. It works only when the browser allows tab audio capture.
 
 1. Make sure the track plays and its title appears in the bottom player. You can pause it.
 2. Click **● Record**. Choose **this SoundCloud tab** in Chrome, enable **Share tab audio** and confirm. The extension checks the selected tab, drops the video track and records only tab audio. It never requests the microphone.
@@ -60,7 +60,7 @@ When only protected streams are listed, **↓ Audio** may change to **● Record
 - **No button after installing or updating?** Refresh the page with F5. Check site access and hover over the video. On Firefox, check that the temporary add-on is still loaded.
 - **Retry** — Hover over the button for the full error. Reloading or closing a tab interrupts a download. If a track is incomplete, try again with the page open.
 - **No MP4 available** — Some Instagram posts do not expose an MP4. Ongoing YouTube broadcasts and protected streams are unsupported.
-- **Protected** or **No full public stream** — No complete supported stream is available. The optional recording mode requires Chrome with tab audio and AAC recording support.
+- **Protected** or **No full public stream** — No complete supported stream is available. The optional recording mode requires Chrome with tab audio and AAC or Opus recording support.
 - **No tab audio** — Check that the player is audible and that you shared tab audio. Some content plays through the speakers while the browser supplies silence to the recorder. The extension discards silent recordings.
 - **Reporting a bug** — [Open an issue](https://github.com/N1ades/video-downloader/issues/new) with your browser, extension version, the button message and a public example if available.
 

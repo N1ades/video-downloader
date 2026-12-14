@@ -559,13 +559,15 @@ class DownloadTest(unittest.TestCase):
 
         with page.expect_download(timeout=12000) as event:
             start("sound")
-            expect(button).to_have_text("✓ M4A", timeout=8000)
+            aac = page.evaluate("MediaRecorder.isTypeSupported('audio/mp4;codecs=mp4a.40.2')")
+            extension = "m4a" if aac else "opus"
+            expect(button).to_have_text("✓ " + extension.upper(), timeout=8000)
         info = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
             "stream=codec_name,channels,duration", "-of", "json", str(event.value.path())])
         audio, = json.loads(info)["streams"]
-        self.assertEqual(audio["codec_name"], "aac")
+        self.assertEqual(audio["codec_name"], "aac" if aac else "opus")
         self.assertAlmostEqual(float(audio["duration"]), 4, delta=0.25)
-        self.assertEqual(files, ["Artist - Test Tone.m4a"])
+        self.assertEqual(files, ["Artist - Test Tone." + extension])
         self.assertEqual(len(self.context.pages), 1)
         start("skip")
         expect(button).to_have_text("Воспроизведение прервано")

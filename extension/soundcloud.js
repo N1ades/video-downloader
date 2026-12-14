@@ -81,9 +81,9 @@
           update("■ " + tr("Recording", "Запись") + " · " + percent + "%", tr("Cancel recording", "Отменить запись"));
         });
         job.cancel = null;
-        update(tr("Saving M4A…", "Сохранение M4A…"));
+        ext = recording.type === "audio/webm" ? "opus" : "m4a";
+        update(tr("Saving ", "Сохранение ") + ext.toUpperCase() + "…");
         blob = await remux(recording, track.full_duration / 1000, track);
-        ext = "m4a";
       } else {
         track = await publicTrack(key);
         ({ blob, ext } = await download(track, update));
@@ -194,11 +194,13 @@
     return { blob: m4a ? await remux(blob, duration, track) : blob, ext };
   }
 
-  // Convert fragmented MP4 to a seekable M4A, preserving the original AAC packets.
+  // Preserve the audio packets when finalizing fragmented MP4 or a tab recording.
   async function remux(blob, duration, track) {
     const media = await import(chrome.runtime.getURL("vendor/mediabunny-1.66.7.mjs"));
+    const opus = blob.type === "audio/webm";
+    const codec = opus ? "opus" : "aac";
     const input = new media.Input({
-      formats: [media.MP4],
+      formats: opus ? [media.WEBM, media.MATROSKA] : [media.MP4],
       // Firefox needs a typed array owned by the extension, just as on YouTube.
       source: globalThis.browser ? new media.CustomSource({
         getSize: () => blob.size,
@@ -208,10 +210,10 @@
     });
     try {
       const audio = await input.getPrimaryAudioTrack();
-      if (!audio || await audio.getCodec() !== "aac") throw new Error(incomplete);
+      if (!audio || await audio.getCodec() !== codec) throw new Error(incomplete);
       const target = new media.BufferTarget();
-      const output = new media.Output({ format: new media.Mp4OutputFormat(), target });
-      const dest = new media.EncodedAudioPacketSource("aac");
+      const output = new media.Output({ format: opus ? new media.OggOutputFormat() : new media.Mp4OutputFormat(), target });
+      const dest = new media.EncodedAudioPacketSource(codec);
       output.addAudioTrack(dest);
       output.setMetadataTags({ title: track.title, artist: track.user.username });
       await output.start();
@@ -225,7 +227,7 @@
       if (!end || Math.abs(duration - end) > 0.5) throw new Error(incomplete);
       dest.close();
       await output.finalize();
-      return new Blob([target.buffer], { type: "audio/mp4" });
+      return new Blob([target.buffer], { type: opus ? "audio/ogg" : "audio/mp4" });
     } finally { input.dispose(); }
   }
 })();

@@ -1,6 +1,7 @@
 // Optional, user-confirmed tab audio recording. Never request a microphone.
 const soundCloudRecorder = (() => {
-  const format = "audio/mp4;codecs=mp4a.40.2";
+  const format = ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus"]
+    .find(type => globalThis.MediaRecorder?.isTypeSupported(type));
   const tr = (en, ru) => navigator.language.startsWith("ru") ? ru : en;
   const controls = selector => document.querySelector(".playControls " + selector);
   const player = () => controls(".playControls__play");
@@ -11,7 +12,7 @@ const soundCloudRecorder = (() => {
   const silent = tr("No tab audio", "Нет звука вкладки");
   const interrupted = tr("Playback interrupted", "Воспроизведение прервано");
   const supported = () => !!(navigator.mediaDevices?.setCaptureHandleConfig &&
-    MediaStreamTrack.prototype.getCaptureHandle && globalThis.MediaRecorder?.isTypeSupported(format));
+    MediaStreamTrack.prototype.getCaptureHandle && format);
 
   function position(duration) {
     const bar = controls(".playbackTimeline__progressBar");
@@ -106,7 +107,7 @@ const soundCloudRecorder = (() => {
         }
         recorder.onstop = () => {
           if (!complete) return fail(interrupted);
-          resolve(new Blob(chunks, { type: "audio/mp4" }));
+          resolve(new Blob(chunks, { type: format.split(";")[0] }));
         };
         recorder.onerror = () => fail(interrupted);
         for (const [target, event] of [[audio, "ended"], [window, "pagehide"], [signal, "abort"]]) {
