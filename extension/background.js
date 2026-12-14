@@ -57,10 +57,16 @@ async function handleVideo(message, sender) {
 // Chrome grants access to the clicked tab. Only its top frame can consume the audio.
 const soundCloudTrack = /^https:\/\/soundcloud\.com\/[^/?#]+\/[^/?#]+\/?(?:[?#]|$)/;
 if (api.tabCapture) {
-  api.action.onClicked.addListener(tab => {
+  api.action.onClicked.addListener(async tab => {
     if (!soundCloudTrack.test(tab.url)) return;
-    api.tabs.sendMessage(tab.id, { type: "saveSoundCloud", path: new URL(tab.url).pathname },
-      { frameId: 0 }).catch(() => {}); // The tab may have closed or navigated.
+    const tabId = tab.id;
+    try {
+      await api.tabs.sendMessage(tabId, { type: "saveSoundCloud", path: new URL(tab.url).pathname }, { frameId: 0 });
+      await api.action.setBadgeText({ tabId, text: "" });
+    } catch {
+      // Tabs opened before the extension was loaded need a refresh.
+      api.action.setBadgeText({ tabId, text: "F5" }).catch(() => {});
+    }
   });
 }
 

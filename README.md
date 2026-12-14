@@ -57,6 +57,8 @@ Click the **Video Downloader** icon in Chrome’s toolbar to save the current So
 
 If you started with **↓ Audio** and see **● Record**, click the toolbar icon. You can use **● Record** directly while Chrome retains access to that tab. A new tab needs its own toolbar click.
 
+The toolbar icon works even if the cover art is missing. In that case, progress appears near the top right of the page. If the icon shows **F5**, refresh the track page and click the icon again.
+
 ## Troubleshooting
 
 - **No button after installing or updating?** Refresh the page with F5. Check site access and hover over the video. On Firefox, check that the temporary add-on is still loaded.

@@ -508,6 +508,43 @@ class DownloadTest(unittest.TestCase):
             self.assertEqual(event.value.path().read_bytes(), mp3)
             self.assertEqual(tabs, [])
 
+        # The new desktop layout keeps the player outside the same-origin frame.
+        # Its src can still point to the previous track after in-app navigation.
+        header = """<section aria-label="Track header" id="{title}" {hidden}>
+            <h1>{title}</h1><img alt="Avatar" width="24" height="24">
+            <div style="position:relative;width:336px;height:336px">
+              <div style="position:absolute;inset:0"><img alt="{title}" width="336" height="336"></div>
+            </div></section>"""
+        inner = header.format(title="second", hidden="hidden") + header.format(title="first", hidden="")
+        inner += '<script src="https://api-v2.soundcloud.com/app?client_id=fixture"></script>'
+        page.route(site + "/n/artist/second", lambda route: route.fulfill(content_type="text/html", body=inner))
+        page.route(site + "/artist/first?layout=new", lambda route: route.fulfill(
+            content_type="text/html", body="""<div class="fullHero" hidden><h1 class="soundTitle__title">Old</h1>
+            <div class="fullHero__artwork"></div></div><iframe class="webiIframe" width="820" height="520"
+            src="/n/artist/second"></iframe><div class="playControls">other</div>"""))
+        page.goto(site + "/artist/first?layout=new")
+        frame = page.frame_locator("iframe.webiIframe")
+        for title, ext in [("first", "mp3"), ("second", "m4a")]:
+            if title == "second":
+                page.evaluate("""() => {
+                    history.pushState({}, "", "/artist/second");
+                    const doc = document.querySelector("iframe").contentDocument;
+                    doc.querySelector("#first").hidden = true;
+                    doc.querySelector("#second").hidden = false;
+                }""")
+            control = frame.locator("#" + title + " .sc-save-audio")
+            expect(control).to_be_visible()
+            expect(control).to_have_css("position", "absolute")
+            expect(frame.locator(".sc-save-audio")).to_have_count(1)
+            with page.expect_download(timeout=10000) as event:
+                if not self.firefox and title == "second":
+                    self.click_toolbar()
+                else:
+                    control.click()
+            self.assertEqual(event.value.suggested_filename, f"Artist - {title}.{ext}")
+        self.assertEqual(page.locator(".playControls").inner_text(), "other")
+        self.assertEqual(tabs, [])
+
     def test_soundcloud_recording(self):
         # A completely local, synthetic stereo tone in a disposable Chrome tab.
         page = self.page
@@ -571,6 +608,9 @@ class DownloadTest(unittest.TestCase):
         def start(mode):
             page.goto(url)
             page.evaluate("value => {window.mode = value}", mode)
+            if mode == "skip":
+                page.locator(".fullHero").evaluate("hero => hero.remove()")
+                expect(button).to_have_count(0)
             if mode == "sound":
                 page.locator(".playControls__play").evaluate("b => b.classList.add('playing')")
                 button.click()
@@ -600,6 +640,11 @@ class DownloadTest(unittest.TestCase):
         self.assertAlmostEqual(float(audio["duration"]), 4, delta=0.25)
         self.assertEqual(files, ["Artist - Test Tone." + extension])
         self.assertEqual(len(self.context.pages), 1)
+        page.goto(url)
+        page.locator(".playbackSoundBadge__titleLink").evaluate("link => link.href = '/artist/other'")
+        self.click_toolbar()
+        expect(button).to_have_text("Сначала включите трек")
+        self.assertEqual(page.locator(".playControls__play.playing").count(), 0)
         start("skip")
         expect(button).to_have_text("Воспроизведение прервано")
         start("cancel")

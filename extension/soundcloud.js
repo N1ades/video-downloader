@@ -13,8 +13,11 @@
 
   // Keep only the public web application ID, even if the resource buffer fills up.
   let clientId;
-  const resources = new PerformanceObserver(list => {
-    for (const entry of list.getEntries()) {
+  const resources = new PerformanceObserver(list => findClientId(list.getEntries()));
+  resources.observe({ type: "resource", buffered: true });
+
+  function findClientId(entries) {
+    for (const entry of entries) {
       if (!entry.name.startsWith("https://api-v2.soundcloud.com/")) continue;
       const id = new URL(entry.name).searchParams.get("client_id");
       if (id && /^[a-zA-Z0-9_-]+$/.test(id)) {
@@ -23,8 +26,7 @@
         break;
       }
     }
-  });
-  resources.observe({ type: "resource", buffered: true });
+  }
 
   function refresh() {
     const job = jobs.get(path());
@@ -36,23 +38,57 @@
     button.toggleAttribute("data-recording", !!job?.cancel);
   }
 
-  let attachedPath;
+  // The new layout renders artwork in a same-origin frame and keeps playback
+  // in the top document. Hidden headers from previous tracks stay mounted.
+  let attachedPath, frameDoc;
+  const frameObserver = new MutationObserver(schedule);
+  function frameArtwork() {
+    if (!frameDoc) return;
+    for (const heading of frameDoc.querySelectorAll("section h1")) {
+      const section = heading.closest("section");
+      if (!section.getClientRects().length) continue;
+      for (const image of section.querySelectorAll("img[alt]")) {
+        if (image.alt === heading.textContent.trim() && image.getBoundingClientRect().width >= 96) {
+          return image.parentElement;
+        }
+      }
+    }
+  }
+
   function attach() {
     const key = path();
-    if (button.isConnected && attachedPath === key) return;
-    const hero = isTrackPath(key) && document.querySelector(".fullHero");
-    const artwork = hero && hero.querySelector("h1.soundTitle__title") && hero.querySelector(".fullHero__artwork");
-    if (!artwork) return button.remove();
+    const frame = document.querySelector("iframe.webiIframe");
+    const doc = frame?.contentDocument;
+    if (doc !== frameDoc) {
+      frameObserver.disconnect();
+      frameDoc = doc;
+      if (doc) frameObserver.observe(doc, { childList: true, subtree: true,
+        attributeFilter: ["hidden", "aria-hidden", "class", "style"] });
+    }
+    if (!isTrackPath(key)) return button.remove();
+    if (button.isConnected && attachedPath === key && !button.hasAttribute("data-floating") &&
+        button.ownerDocument === (doc || document) && button.getClientRects().length) return;
+    const hero = document.querySelector(".fullHero");
+    const artwork = (frame?.getClientRects().length && frameArtwork()) ||
+      (hero?.getClientRects().length && hero.querySelector("h1.soundTitle__title") && hero.querySelector(".fullHero__artwork"));
+    const target = artwork || (jobs.has(key) && document.body);
+    if (!target) return button.remove();
     attachedPath = key;
-    if (button.parentNode !== artwork) artwork.append(button);
+    button.toggleAttribute("data-floating", !artwork);
+    if (button.parentNode !== target) target.append(button);
     refresh();
   }
   let scheduled = false;
-  new MutationObserver(() => {
+  function schedule() {
     if (scheduled) return;
     scheduled = true;
     requestAnimationFrame(() => { scheduled = false; attach(); });
-  }).observe(document, { childList: true, subtree: true });
+  }
+  new MutationObserver(schedule).observe(document, { childList: true, subtree: true });
+  document.addEventListener("load", event => {
+    if (event.target.matches?.("iframe.webiIframe")) schedule();
+  }, true);
+  window.addEventListener("resize", schedule);
   window.addEventListener("popstate", attach);
   document.addEventListener("DOMContentLoaded", attach);
 
@@ -70,10 +106,11 @@
   async function save(fromToolbar) {
     const key = path();
     const previous = jobs.get(key);
-    if (!button.isConnected || attachedPath !== key) return;
+    if (!isTrackPath(key) || (!fromToolbar && (!button.isConnected || attachedPath !== key))) return;
     if (previous?.running) return previous.cancel?.abort();
     const job = { running: true };
     jobs.set(key, job);
+    if (fromToolbar) attach();
     function update(text, title = text) {
       Object.assign(job, { text, title });
       if (key === path()) refresh();
@@ -135,6 +172,7 @@
       refresh();
       setTimeout(() => {
         if (jobs.get(key) === job) jobs.delete(key);
+        if (button.hasAttribute("data-floating")) attach();
         refresh();
       }, job.recordTrack ? 120000 : 8000);
     }
@@ -173,6 +211,7 @@
     if (api.origin !== "https://api-v2.soundcloud.com" || !api.pathname.startsWith("/media/soundcloud:tracks:" + track.id + "/")) {
       throw new Error(unavailable);
     }
+    if (!clientId && frameDoc?.defaultView) findClientId(frameDoc.defaultView.performance.getEntriesByType("resource"));
     if (!clientId) throw new Error(tr("Reload the track page", "Обновите страницу трека"));
     api.searchParams.set("client_id", clientId);
     const playlist = mediaUrl((await (await get(api)).json()).url);

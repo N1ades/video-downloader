@@ -53,6 +53,13 @@
   pointer-events: auto;
 }
 .sc-save-audio:hover, .yt-save-mp4:hover { background: #303030; }
+.sc-save-audio[data-floating] {
+  position: fixed;
+  top: 64px;
+  left: auto;
+  right: 16px;
+  z-index: 2147483647;
+}
 .sc-save-audio[data-recording] { background: #a11023; }
 .sc-save-audio:focus-visible, .yt-save-mp4:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .sc-save-audio:disabled, .yt-save-mp4:disabled { cursor: progress; }
