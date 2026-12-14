@@ -38,7 +38,8 @@ const soundCloudRecorder = (() => {
     }
     for (let i = 0; i < 30; i++) {
       if (current() !== key) throw new Error(interrupted);
-      if (!playing() && position(duration) === 0) return;
+      // The first audible frame may start a few milliseconds past zero.
+      if (!playing() && position(duration) < 0.05) return;
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     throw new Error(tr("Rewind to the start", "Перемотайте на начало"));

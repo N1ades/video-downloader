@@ -515,12 +515,12 @@ class DownloadTest(unittest.TestCase):
           </div>
           <script>
           const bar = document.querySelector(".playbackTimeline__progressBar")
-          bar.parentNode.onmousedown = () => bar.style.width = "0%"
+          bar.parentNode.onmousedown = () => bar.style.width = "0.004454%"
           const play = document.querySelector(".playControls__play")
           window.mode = "sound"
           play.onclick = () => {
             if (play.classList.contains("playing")) return
-            if (bar.style.width !== "0%") throw new Error("Missing rewind")
+            if (parseFloat(bar.style.width) > 0.01) throw new Error("Missing rewind")
             play.classList.add("playing")
             const ac = new AudioContext()
             const oscillator = ac.createOscillator()
