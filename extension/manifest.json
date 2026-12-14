@@ -1,17 +1,23 @@
 {
   "manifest_version": 3,
-  "name": "X, Instagram & YouTube Video Downloader",
-  "version": "1.5.0",
+  "name": "Video Downloader for YouTube, SoundCloud, Instagram and X",
+  "version": "1.6.0",
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "description": "Save videos from YouTube, Instagram and X as MP4, or turn X videos into looping GIFs.",
+  "description": "Save MP4 videos from YouTube, Instagram and X, public SoundCloud audio as MP3 or M4A, and looping GIFs from X.",
   "permissions": ["downloads"],
   "host_permissions": ["https://cdn.syndication.twimg.com/*"],
   "background": { "service_worker": "background.js" },
   "web_accessible_resources": [{
     "resources": ["vendor/mediabunny-1.66.7.mjs"],
-    "matches": ["https://www.youtube.com/*"]
+    "matches": ["https://www.youtube.com/*", "https://soundcloud.com/*"]
   }],
   "content_scripts": [
+    {
+      "matches": ["https://soundcloud.com/*"],
+      "js": ["soundcloud.js"],
+      "css": ["button.css"],
+      "run_at": "document_start"
+    },
     {
       "matches": ["https://www.youtube.com/*"],
       "js": ["youtube-page.js"],

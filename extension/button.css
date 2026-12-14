@@ -37,6 +37,7 @@
 }
 .ig-save-mp4:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 .ig-save-mp4:disabled { cursor: progress; }
+.sc-save-audio,
 .yt-save-mp4 {
   position: absolute;
   z-index: 65;
@@ -51,9 +52,9 @@
   cursor: pointer;
   pointer-events: auto;
 }
-.yt-save-mp4:hover { background: #303030; }
-.yt-save-mp4:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-.yt-save-mp4:disabled { cursor: progress; }
+.sc-save-audio:hover, .yt-save-mp4:hover { background: #303030; }
+.sc-save-audio:focus-visible, .yt-save-mp4:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.sc-save-audio:disabled, .yt-save-mp4:disabled { cursor: progress; }
 .ytp-autohide:not(.paused-mode) .yt-save-mp4:not(:focus):not([data-status]) { opacity: 0; pointer-events: none; }
 .ad-showing .yt-save-mp4:not([data-status]) { display: none; }
 @media (max-width: 480px) {

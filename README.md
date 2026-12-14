@@ -1,9 +1,9 @@
-![Video Downloader for YouTube, Instagram and X](docs/header.svg)
+![Video Downloader for YouTube, SoundCloud, Instagram and X](docs/header.svg)
 
 [![Build and test](https://github.com/N1ades/video-downloader/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/N1ades/video-downloader/actions/workflows/ci.yml)
-[**Latest release**](https://github.com/N1ades/video-downloader/releases/latest) · [Install](#install) · [Find the button](#download-a-video) · [Troubleshooting](#troubleshooting)
+[**Latest release**](https://github.com/N1ades/video-downloader/releases/latest) · [Install](#install) · [Find the button](#download-media) · [Troubleshooting](#troubleshooting)
 
-Save MP4 videos from YouTube, Instagram and X with a button on the page. Export looping GIFs from X. The extension processes media locally in the current tab.
+Save videos from YouTube, Instagram and X as MP4, download public SoundCloud tracks as MP3 or M4A, and export looping GIFs from X. The extension processes media locally in the current tab.
 
 ## Install
 
@@ -19,26 +19,29 @@ Choose the browser package in **Assets** if you download from the [release page]
 1. Extract the Chromium ZIP to a folder you will keep.
 2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
 3. Turn on **Developer mode**. Click **Load unpacked** and select the folder containing `manifest.json`.
-4. Refresh any open YouTube, Instagram or X tabs.
+4. Refresh any open YouTube, SoundCloud, Instagram or X tabs.
 
-To update, replace the files in the same folder, click **Reload** on the extension card and refresh any open video tabs.
+To update, replace the files in the same folder, click **Reload** on the extension card and refresh any open tabs on supported sites.
 
 ### Firefox
 
 1. Save the Firefox ZIP and leave it compressed.
 2. Open `about:debugging#/runtime/this-firefox`.
 3. Click **Load Temporary Add-on…** and select `video-downloader-firefox.zip`.
-4. Refresh any open video tabs. Allow site access if Firefox prompts you.
+4. Refresh any open tabs on supported sites. Allow site access if Firefox prompts you.
 
 **After restarting Firefox**, repeat steps 2 and 3. This release is unsigned. [Temporary installation](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) lasts until Firefox closes. Permanent installation in standard Firefox requires [Mozilla signing](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/).
 
-## Download a video
+## Download media
 
 | Site | Where to click | Result |
 | --- | --- | --- |
 | **YouTube** | Move the pointer over the player and click **↓ MP4** in the upper left. | The selected video or finished livestream, with its audio, as `YouTube-VIDEO_ID.mp4`. |
+| **SoundCloud** | Open a track page and click **↓ Audio** in the upper left of the cover art. | The full public stream as `Artist - Title.mp3` or `Artist - Title.m4a`. |
 | **Instagram** | Click **↓ MP4** in the upper left of a post or Reel. For a carousel, first bring the video slide into view. | The available MP4, including audio when present. |
 | **X** | Click **↓ MP4** or **↓ GIF** in the action row below the post. Numbers identify attachments. | An MP4 or a silent looping GIF. Animated GIF posts have a **↓ GIF** button. |
+
+**SoundCloud** works without signing in or starting playback. The button saves the track on the page, even when the bottom player is playing something else. It fetches the public stream without account cookies and keeps the existing audio quality. The format depends on the stream. Keep the tab open until the browser starts saving the file.
 
 YouTube progress appears on the button. Keep the tab open until the browser starts saving the file. You can continue watching or switch videos within YouTube. The extension buffers the selected video in a separate silent player on the same page and joins the original tracks without re-encoding. Quality follows YouTube’s automatic selection.
 
@@ -49,11 +52,12 @@ For video-to-GIF conversions on X, the extension preserves the aspect ratio, lim
 - **No button after installing or updating?** Refresh the page with F5. Check site access and hover over the video. On Firefox, check that the temporary add-on is still loaded.
 - **Retry** — Hover over the button for the full error. Reloading or closing a tab interrupts a download. If a track is incomplete, try again with the page open.
 - **No MP4 available** — Some Instagram posts do not expose an MP4. Ongoing YouTube broadcasts and protected streams are unsupported.
+- **Protected** or **No full public stream** — SoundCloud only offers encrypted audio, a preview, or no supported stream to signed-out listeners. The extension skips the track.
 - **Reporting a bug** — [Open an issue](https://github.com/N1ades/video-downloader/issues/new) with your browser, extension version, the button message and a public example if available.
 
 ## Permissions and privacy
 
-The extension adds controls on YouTube, Instagram and X. It uses the downloads permission to save MP4 files and contacts X’s public embed service at `cdn.syndication.twimg.com` with the selected post ID to look up video quality. Instagram may load the selected post’s embed page. Media requests go to the sites and their media hosts. The extension has no analytics or external conversion service.
+The extension adds controls on YouTube, SoundCloud, Instagram and X. It uses the downloads permission to save MP4 files and contacts X’s public embed service at `cdn.syndication.twimg.com` with the selected post ID to look up video quality. Instagram may load the selected post’s embed page. Media requests go to the sites and their media hosts. The extension has no analytics or external conversion service.
 
 ## Build and test
 
@@ -73,11 +77,11 @@ python -m playwright install firefox
 python tests/test_packages.py
 ```
 
-The tests load both ZIPs in disposable profiles and use local fixtures. They check video switching, uninterrupted playback, repeated AV1 fragments, original track hashes, X feed changes and Instagram controls. Run `python tests/test_browser.py -v` for additional Chrome checks against live X and Instagram pages.
+The tests load both ZIPs in disposable profiles and use local fixtures. They check video switching, uninterrupted playback, repeated AV1 fragments, original track hashes, signed-out SoundCloud downloads, X feed changes and Instagram controls. Run `python tests/test_browser.py -v` for additional Chrome checks against live X and Instagram pages.
 
 ### Releases
 
-GitHub Actions checks pull requests and pushes to `master`. To publish a version, update `extension/manifest.json`, commit it, then push the matching tag, for example `v1.5.0`. The workflow rejects version mismatches, tests both packages and attaches the tested ZIPs and their checksums to a GitHub Release.
+GitHub Actions checks pull requests and pushes to `master`. To publish a version, update `extension/manifest.json`, commit it, then push the matching tag, for example `v1.6.0`. The workflow rejects version mismatches, tests both packages and attaches the tested ZIPs and their checksums to a GitHub Release.
 
 ### Third-party software
 

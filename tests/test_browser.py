@@ -390,6 +390,110 @@ class DownloadTest(unittest.TestCase):
         for seek, end in zip(seeks, [20, 40, 60]):
             self.assertTrue(end - 10 < seek < end)
 
+    def test_soundcloud(self):
+        # The guest page has no download action. Its player is on a different song.
+        site = "https://soundcloud.com"
+        api = "https://api-v2.soundcloud.com"
+        cdn = "https://playback.media-streaming.soundcloud.cloud"
+        page = self.page
+        seen, files, tabs = [], [], []
+        self.context.on("page", lambda p: tabs.append(p.url))
+        page.on("download", lambda d: files.append(d.suggested_filename))
+        self.context.add_cookies([{"name": "example", "value": "test", "url": site}])
+
+        def ffmpeg(*args, data=None):
+            return subprocess.check_output(["ffmpeg", "-v", "error", *args], input=data)
+
+        tone = ["-f", "lavfi", "-i", "sine=frequency=600:duration=2"]
+        mp3 = ffmpeg(*tone, "-f", "mp3", "-")
+        aac = ffmpeg(*tone, "-c:a", "aac", "-movflags", "empty_moov+default_base_moof",
+                     "-frag_duration", "1000000", "-f", "mp4", "-")
+        start = aac.index(b"moof") - 4
+        headers = {"Access-Control-Allow-Origin": "*"}
+        tracks = ("first", "second", "locked", "preview", "missing", "other")
+        html = """<div class="fullHero"><h1 class="soundTitle__title">first</h1>
+            <div class="fullHero__artwork"></div></div><div class="playControls">other</div>
+            <script src="https://api-v2.soundcloud.com/app?client_id=fixture"></script>"""
+
+        def handle(route):
+            request = route.request
+            url = request.url
+            if request.resource_type == "document":
+                return route.fulfill(content_type="text/html", body=html)
+            if url == api + "/app?client_id=fixture":
+                return route.fulfill(content_type="application/javascript", body="/* public app */")
+            seen.append((url, request.all_headers().get("cookie")))
+            if url.startswith(site + "/artist/"):
+                title = url.split("/")[-1]
+                index = tracks.index(title)
+                track = {
+                    "user": {"username": "Artist"}, "id": index, "title": title,
+                    "permalink_url": url if title != "other" else site + "/artist/first",
+                    "streamable": True, "sharing": "public", "full_duration": 2000, "downloadable": False,
+                    "media": {"transcodings": [{
+                        "duration": 2000, "snipped": title == "preview",
+                        "url": f"{api}/media/soundcloud:tracks:{index}/play",
+                        "format": {"protocol": "ctr-encrypted-hls" if title == "locked" else "hls",
+                                   "mime_type": "audio/mp4" if title == "second" else "audio/mpeg"},
+                    }]},
+                }
+                data = json.dumps([{"hydratable": "sound", "data": track}])
+                return route.fulfill(content_type="text/html", body=f"<script>window.__sc_hydration = {data};</script>")
+            if url.startswith(api + "/media/") and url.endswith("?client_id=fixture"):
+                index = int(url.split("tracks:")[1].split("/")[0])
+                return route.fulfill(json={"url": f"{cdn}/{tracks[index]}/list"}, headers=headers)
+            if url.startswith(cdn) and url.endswith("/list"):
+                init = '#EXT-X-MAP:URI="init.mp4"\n' if "/second/" in url else ""
+                body = f"#EXTM3U\n{init}#EXTINF:1,\na\n#EXTINF:1,\nb\n#EXT-X-ENDLIST"
+                if "/missing/" in url:
+                    body = body.replace("#EXTINF:1,\nb\n", "")
+                return route.fulfill(body=body, content_type="application/vnd.apple.mpegurl", headers=headers)
+            if url.startswith(cdn + "/second/"):
+                parts = {"init.mp4": aac[:start], "a": aac[start:len(aac)//2], "b": aac[len(aac)//2:]}
+                return route.fulfill(body=parts[url.split("/")[-1]], content_type="audio/mp4", headers=headers)
+            if url.startswith(cdn + "/first/"):
+                chunk = mp3[:len(mp3)//2] if url.endswith("/a") else mp3[len(mp3)//2:]
+                return route.fulfill(body=chunk, content_type="audio/mpeg", headers=headers)
+            return route.abort()
+
+        page.route("https://**/*", handle)
+        page.goto(site + "/artist/first?utm_source=example")
+        button = page.locator(".sc-save-audio")
+
+        def switch(title):
+            page.evaluate("""title => {
+                history.pushState({}, "", "/artist/" + title);
+                document.querySelector("h1").textContent = title;
+                document.querySelector(".fullHero__artwork").replaceChildren();
+            }""", title)
+            expect(button).to_have_count(1)
+            expect(button).to_have_text("↓ Аудио")
+
+        for title, ext in [("first", "mp3"), ("second", "m4a")]:
+            if title == "second":
+                switch(title)
+            with page.expect_download(timeout=10000) as event:
+                button.click()
+            download = event.value
+            self.assertEqual(download.suggested_filename, f"Artist - {title}.{ext}")
+            data = download.path().read_bytes()
+            if ext == "mp3":
+                self.assertEqual(mp3, data)
+            else:
+                def digest(content):
+                    return ffmpeg("-i", "-", "-c", "copy", "-f", "hash", "-", data=content)
+                self.assertEqual(digest(aac), digest(data))
+        for title, message in [("locked", "Защищено"), ("preview", "Нет полной открытой записи"),
+                               ("missing", "Повторить"), ("other", "Нет полной открытой записи")]:
+            switch(title)
+            button.click()
+            expect(button).to_have_text(message)
+        self.assertEqual(files, ["Artist - first.mp3", "Artist - second.m4a"])
+        self.assertEqual(tabs, [])
+        self.assertFalse(any(cookie for _, cookie in seen))
+        self.assertFalse(any("utm_source" in url or "/download" in url for url, _ in seen))
+        self.assertEqual(page.locator(".playControls").inner_text(), "other")
+
     def test_youtube(self):
         self.check_youtube_download()
 

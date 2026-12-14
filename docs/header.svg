@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="250" viewBox="0 0 1280 250" fill="none" role="img" aria-labelledby="title description">
   <title id="title">Video Downloader</title>
-  <desc id="description">YouTube, Instagram and X. Video and audio tracks line up at the playhead.</desc>
+  <desc id="description">YouTube, SoundCloud, Instagram and X. Video and audio tracks line up at the playhead.</desc>
   <defs>
     <linearGradient id="background" x2="1" y2=".24">
       <stop stop-color="#0E1120"/><stop offset="1" stop-color="#201F3B"/>
@@ -22,7 +22,7 @@
   </g>
   <g font-family="Inter,Segoe UI,Arial,sans-serif">
     <text x="206" y="120" font-size="63" font-weight="700" letter-spacing="-2.5" fill="#F7F9FF">Video Downloader</text>
-    <text x="209" y="169" font-size="29" font-weight="500" fill="#C5C6E0">YouTube  ·  Instagram  ·  X</text>
+    <text x="209" y="169" font-size="27" font-weight="500" fill="#C5C6E0">YouTube  ·  SoundCloud  ·  Instagram  ·  X</text>
   </g>
   <g transform="translate(789 36)">
     <rect width="442" height="16" fill="url(#ruler)"/>

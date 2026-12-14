@@ -1,0 +1,202 @@
+(() => {
+  const tr = (en, ru) => navigator.language.startsWith("ru") ? ru : en;
+  const label = tr("Download SoundCloud audio", "Скачать аудио с SoundCloud");
+  const unavailable = tr("No full public stream", "Нет полной открытой записи");
+  const protectedAudio = tr("Protected", "Защищено");
+  const incomplete = tr("Incomplete audio", "Неполная запись");
+  const jobs = new Map();
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "sc-save-audio";
+  const path = () => location.pathname.replace(/\/$/, "");
+  const isTrackPath = key => /^\/[^/]+\/[^/]+$/.test(key);
+
+  // Keep only the public web application ID, even if the resource buffer fills up.
+  let clientId;
+  const resources = new PerformanceObserver(list => {
+    for (const entry of list.getEntries()) {
+      if (!entry.name.startsWith("https://api-v2.soundcloud.com/")) continue;
+      const id = new URL(entry.name).searchParams.get("client_id");
+      if (id && /^[a-zA-Z0-9_-]+$/.test(id)) {
+        clientId = id;
+        resources.disconnect();
+        break;
+      }
+    }
+  });
+  resources.observe({ type: "resource", buffered: true });
+
+  function refresh() {
+    const job = jobs.get(path());
+    const text = job?.text || tr("↓ Audio", "↓ Аудио");
+    if (button.textContent !== text) button.textContent = text;
+    button.title = job?.title || label;
+    button.setAttribute("aria-label", button.title);
+    button.disabled = !!job?.running;
+  }
+
+  let attachedPath;
+  function attach() {
+    const key = path();
+    if (button.isConnected && attachedPath === key) return;
+    const hero = isTrackPath(key) && document.querySelector(".fullHero");
+    const artwork = hero && hero.querySelector("h1.soundTitle__title") && hero.querySelector(".fullHero__artwork");
+    if (!artwork) return button.remove();
+    attachedPath = key;
+    if (button.parentNode !== artwork) artwork.append(button);
+    refresh();
+  }
+  let scheduled = false;
+  new MutationObserver(() => {
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => { scheduled = false; attach(); });
+  }).observe(document, { childList: true, subtree: true });
+  window.addEventListener("popstate", attach);
+  document.addEventListener("DOMContentLoaded", attach);
+
+  button.addEventListener("click", async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const key = path();
+    if (!event.isTrusted || jobs.get(key)?.running || attachedPath !== key) return;
+    const job = { running: true };
+    jobs.set(key, job);
+    function update(text, title = text) {
+      Object.assign(job, { text, title });
+      if (key === path()) refresh();
+    }
+    try {
+      update(tr("↓ Audio · 0%", "↓ Аудио · 0%"));
+      const track = await publicTrack(key);
+      const { blob, ext } = await download(track, update);
+      const name = [track.user.username, track.title].join(" - ").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 160);
+      const link = document.createElement("a");
+      link.download = name + "." + ext;
+      link.href = URL.createObjectURL(blob);
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      update("✓ " + ext.toUpperCase(), link.download);
+    } catch (error) {
+      const msg = error.message;
+      if (msg === protectedAudio) update(msg, tr("SoundCloud only offers protected audio", "SoundCloud отдаёт только защищённое аудио"));
+      else if (msg === unavailable) update(msg);
+      else update(tr("Retry", "Повторить"), msg);
+    } finally {
+      job.running = false;
+      refresh();
+      setTimeout(() => {
+        if (jobs.get(key) === job) jobs.delete(key);
+        refresh();
+      }, 8000);
+    }
+  });
+
+  async function get(url, signal = AbortSignal.timeout(30000)) {
+    const response = await fetch(url, { credentials: "omit", redirect: "error", signal });
+    if (response.status !== 200) throw new Error("HTTP " + response.status);
+    return response;
+  }
+
+  // The bottom player can be on a different track, including an automatic skip.
+  async function publicTrack(key) {
+    const html = await (await get(location.origin + key)).text();
+    const json = html.match(/window\.__sc_hydration\s*=\s*(\[.*?\]);?\s*<\/script/s)?.[1];
+    const track = json && JSON.parse(json).find(item => item.hydratable === "sound")?.data;
+    if (!track?.streamable || track.sharing !== "public" || track.permalink_url !== location.origin + key ||
+        !track.full_duration || ["BLOCK", "SNIP"].includes(track.policy)) throw new Error(unavailable);
+    return track;
+  }
+
+  function mediaUrl(value, base) {
+    const url = new URL(value, base);
+    if (url.protocol !== "https:" || !/(\.sndcdn\.com|\.media-streaming\.soundcloud\.cloud)$/.test(url.hostname)) {
+      throw new Error(unavailable);
+    }
+    return url;
+  }
+
+  async function download(track, update) {
+    const formats = (track.media?.transcodings || []).filter(f => !f.snipped && f.duration >= track.full_duration - 500);
+    const audio = formats.filter(f => f.format.protocol === "hls" && /^audio\/(mpeg|mp4)(;|$)/.test(f.format.mime_type));
+    const stream = audio.find(f => f.preset === "aac_160k") || audio[0];
+    if (!stream) throw new Error(formats.some(f => f.format.protocol.includes("encrypted")) ? protectedAudio : unavailable);
+    const api = new URL(stream.url);
+    if (api.origin !== "https://api-v2.soundcloud.com" || !api.pathname.startsWith("/media/soundcloud:tracks:" + track.id + "/")) {
+      throw new Error(unavailable);
+    }
+    if (!clientId) throw new Error(tr("Reload the track page", "Обновите страницу трека"));
+    api.searchParams.set("client_id", clientId);
+    const playlist = mediaUrl((await (await get(api)).json()).url);
+    const text = await (await get(playlist)).text();
+    if (/^#EXT-X-(SESSION-)?KEY:/m.test(text)) throw new Error(protectedAudio);
+    const init = text.match(/^#EXT-X-MAP:URI="([^"]+)"/m)?.[1];
+    const m4a = stream.format.mime_type.startsWith("audio/mp4");
+    const ext = m4a ? "m4a" : "mp3";
+    const type = m4a ? "audio/mp4" : "audio/mpeg";
+    const parts = text.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith("#"));
+    const times = Array.from(text.matchAll(/^#EXTINF:([\d.]+)/gm), m => Number(m[1]));
+    const duration = track.full_duration / 1000;
+    if (!text.startsWith("#EXTM3U") || !text.trimEnd().endsWith("#EXT-X-ENDLIST") ||
+        /^#EXT-X-BYTERANGE:/m.test(text) || !!init !== m4a || !parts.length || parts.length !== times.length ||
+        !times.every(t => t > 0) || Math.abs(times.reduce((a, b) => a + b) - duration) > 0.5) throw new Error(incomplete);
+    if (init) parts.unshift(init);
+
+    // Independent requests can finish out of order. Always write in playlist order.
+    const chunks = [];
+    let next = 0, done = 0;
+    const controller = new AbortController();
+    async function worker() {
+      while (next < parts.length) {
+        const i = next++;
+        const response = await get(mediaUrl(parts[i], playlist), AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]));
+        const data = await response.blob();
+        if (!data.size || data.type.split(";")[0] !== type) throw new Error(incomplete);
+        chunks[i] = data;
+        update("↓ " + ext.toUpperCase() + " · " + Math.floor(99 * ++done / parts.length) + "%");
+      }
+    }
+    try {
+      await Promise.all(Array.from({ length: Math.min(4, parts.length) }, worker));
+    } finally {
+      controller.abort();
+    }
+    const blob = new Blob(chunks, { type });
+    return { blob: m4a ? await remux(blob, duration, track) : blob, ext };
+  }
+
+  // Convert fragmented MP4 to a seekable M4A, preserving the original AAC packets.
+  async function remux(blob, duration, track) {
+    const media = await import(chrome.runtime.getURL("vendor/mediabunny-1.66.7.mjs"));
+    const input = new media.Input({
+      formats: [media.MP4],
+      // Firefox needs a typed array owned by the extension, just as on YouTube.
+      source: globalThis.browser ? new media.CustomSource({
+        getSize: () => blob.size,
+        read: async (start, end) => new Uint8Array(new Uint8Array(await blob.slice(start, end).arrayBuffer())),
+        prefetchProfile: "fileSystem",
+      }) : new media.BlobSource(blob),
+    });
+    try {
+      const audio = await input.getPrimaryAudioTrack();
+      if (!audio || await audio.getCodec() !== "aac") throw new Error(incomplete);
+      const target = new media.BufferTarget();
+      const output = new media.Output({ format: new media.Mp4OutputFormat(), target });
+      const dest = new media.EncodedAudioPacketSource("aac");
+      output.addAudioTrack(dest);
+      output.setMetadataTags({ title: track.title, artist: track.user.username });
+      await output.start();
+      const sink = new media.EncodedPacketSink(audio);
+      let end = 0;
+      for await (const packet of sink.packets()) {
+        if (Math.abs(packet.timestamp - end) > 0.1) throw new Error(incomplete);
+        await dest.add(packet, end ? undefined : { decoderConfig: await audio.getDecoderConfig() });
+        end = packet.timestamp + packet.duration;
+      }
+      if (!end || Math.abs(duration - end) > 0.5) throw new Error(incomplete);
+      dest.close();
+      await output.finalize();
+      return new Blob([target.buffer], { type: "audio/mp4" });
+    } finally { input.dispose(); }
+  }
+})();
