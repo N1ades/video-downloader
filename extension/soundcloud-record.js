@@ -1,4 +1,4 @@
-// Optional, user-confirmed tab audio recording. Never request a microphone.
+// Chrome grants tab audio access through the extension's toolbar action.
 const soundCloudRecorder = (() => {
   const format = ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus"]
     .find(type => globalThis.MediaRecorder?.isTypeSupported(type));
@@ -11,8 +11,8 @@ const soundCloudRecorder = (() => {
   const cancelled = tr("Cancelled", "Отменено");
   const silent = tr("No tab audio", "Нет звука вкладки");
   const interrupted = tr("Playback interrupted", "Воспроизведение прервано");
-  const supported = () => !!(navigator.mediaDevices?.setCaptureHandleConfig &&
-    MediaStreamTrack.prototype.getCaptureHandle && format);
+  const supported = () => !!(format && navigator.mediaDevices?.getUserMedia &&
+    chrome.runtime.getManifest().permissions.includes("tabCapture"));
 
   function position(duration) {
     const bar = controls(".playbackTimeline__progressBar");
@@ -53,26 +53,18 @@ const soundCloudRecorder = (() => {
 
   async function record(key, duration, signal, progress) {
     if (!player() || current() !== key) throw new Error(selectTrack);
-    const devices = navigator.mediaDevices;
-    const token = crypto.randomUUID();
     let stream, context, recorder, timer;
     const listeners = new AbortController();
-    devices.setCaptureHandleConfig({ handle: token, permittedOrigins: [location.origin] });
     try {
-      stream = await devices.getDisplayMedia({
-        preferCurrentTab: true, selfBrowserSurface: "include", surfaceSwitching: "exclude",
-        monitorTypeSurfaces: "exclude", systemAudio: "exclude",
-        video: { displaySurface: "browser", frameRate: 1 },
-        audio: { channelCount: 2, suppressLocalAudioPlayback: false, echoCancellation: false,
-          noiseSuppression: false, autoGainControl: false },
+      const { streamId } = await chrome.runtime.sendMessage({ type: "soundCloudAudio" });
+      if (!streamId) throw new Error(tr("Click the extension icon", "Нажмите значок расширения"));
+      // Only request the tab source. Never fall back to the default microphone.
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: false,
+        audio: { mandatory: { chromeMediaSource: "tab", chromeMediaSourceId: streamId } },
       });
-      const [video] = stream.getVideoTracks();
       const [audio] = stream.getAudioTracks();
-      if (video?.getSettings().displaySurface !== "browser" || video.getCaptureHandle()?.handle !== token) {
-        throw new Error(tr("Choose this SoundCloud tab", "Выберите эту вкладку SoundCloud"));
-      }
-      video.stop();
-      if (!audio || audio.readyState !== "live") throw new Error(tr("Share tab audio", "Разрешите звук вкладки"));
+      if (!audio || audio.readyState !== "live") throw new Error(silent);
       if (signal.aborted || location.pathname.replace(/\/$/, "") !== key) throw new Error(cancelled);
       const sound = new MediaStream([audio]);
       context = new AudioContext();
@@ -133,7 +125,6 @@ const soundCloudRecorder = (() => {
       if (recorder?.state === "recording") recorder.stop();
       stream?.getTracks().forEach(track => track.stop());
       context?.close();
-      devices.setCaptureHandleConfig({});
     }
   }
 

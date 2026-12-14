@@ -68,7 +68,7 @@ jobs:
             --title "Video Downloader $GITHUB_REF_NAME" \
             --notes "Save MP4 videos from YouTube, Instagram and X, public SoundCloud audio as MP3 or M4A, and looping GIFs from X.
 
-          On SoundCloud, click **↓ Audio** on the cover art for direct downloads without signing in. When **● Record** appears in Chrome, you can select the current tab with audio to save playback in real time as M4A or Opus. This requires browser permission and an audible tab audio stream.
+          On SoundCloud, click **↓ Audio** on the cover art for direct downloads without signing in. For real-time recording in Chrome, start the track and click the **Video Downloader** toolbar icon once. Chrome captures only this tab’s audio without a sharing dialog. Click **■ Recording** to cancel.
 
           **Chrome and Edge** — Extract \`video-downloader-chromium.zip\` and select the folder with **Load unpacked**.
 

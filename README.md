@@ -49,11 +49,13 @@ For video-to-GIF conversions on X, the extension preserves the aspect ratio, lim
 
 ### Record SoundCloud tab audio in Chrome
 
-When only protected streams are listed, **↓ Audio** may change to **● Record** with the track length. This optional mode saves a real-time recording as M4A, or Opus when the browser lacks an AAC encoder. It works only when the browser allows tab audio capture.
+Click the **Video Downloader** icon in Chrome’s toolbar to save the current SoundCloud track. If the icon is hidden, open **Extensions** and pin **Video Downloader**. Public streams download directly. When only protected streams are available, the same click starts a real-time recording of this tab’s audio.
 
-1. Make sure the track plays and its title appears in the bottom player. You can pause it.
-2. Click **● Record**. Choose **this SoundCloud tab** in Chrome, enable **Share tab audio** and confirm. The extension checks the selected tab, drops the video track and records only tab audio. It never requests the microphone.
-3. Playback restarts from the beginning. Keep the tab open and let the track play through. Click **■ Recording** to cancel and discard the recording.
+1. Open a track page and start the track so its title appears in the bottom player. You can pause it.
+2. Click the extension icon once. Chrome grants access to this tab without a sharing dialog. Playback restarts from the beginning and the tab goes quiet while recording.
+3. Keep the tab open until the M4A file downloads. Chrome uses Opus when AAC encoding is unavailable. Click **■ Recording** on the cover art to cancel and discard the recording.
+
+If you started with **↓ Audio** and see **● Record**, click the toolbar icon. You can use **● Record** directly while Chrome retains access to that tab. A new tab needs its own toolbar click.
 
 ## Troubleshooting
 
@@ -61,10 +63,12 @@ When only protected streams are listed, **↓ Audio** may change to **● Record
 - **Retry** — Hover over the button for the full error. Reloading or closing a tab interrupts a download. If a track is incomplete, try again with the page open.
 - **No MP4 available** — Some Instagram posts do not expose an MP4. Ongoing YouTube broadcasts and protected streams are unsupported.
 - **Protected** or **No full public stream** — No complete supported stream is available. The optional recording mode requires Chrome with tab audio and AAC or Opus recording support.
-- **No tab audio** — Check that the player is audible and that you shared tab audio. Some content plays through the speakers while the browser supplies silence to the recorder. The extension discards silent recordings.
+- **No tab audio** — Check that the SoundCloud player is unmuted before recording. The extension discards silent recordings.
 - **Reporting a bug** — [Open an issue](https://github.com/N1ades/video-downloader/issues/new) with your browser, extension version, the button message and a public example if available.
 
 ## Permissions and privacy
+
+The Chromium build uses `activeTab` and `tabCapture` to record audio from the SoundCloud tab you select with the toolbar icon. It never requests the microphone, video capture or system audio. Firefox supports direct SoundCloud downloads only.
 
 The extension adds controls on YouTube, SoundCloud, Instagram and X. It uses the downloads permission to save MP4 files and contacts X’s public embed service at `cdn.syndication.twimg.com` with the selected post ID to look up video quality. Instagram may load the selected post’s embed page. Media requests go to the sites and their media hosts. The extension has no analytics or external conversion service.
 

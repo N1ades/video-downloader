@@ -28,6 +28,8 @@ def build():
     for browser in ("chromium", "firefox"):
         config = manifest.copy()
         if browser == "firefox":
+            config.pop("action")
+            config["permissions"] = [p for p in config["permissions"] if p not in ("activeTab", "tabCapture")]
             config["background"] = {"scripts": ["video.js", "background.js"]}
             config["browser_specific_settings"] = {"gecko": {
                 "id": "video-downloader@n1ades.github.io",

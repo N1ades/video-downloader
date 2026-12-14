@@ -56,12 +56,21 @@
   window.addEventListener("popstate", attach);
   document.addEventListener("DOMContentLoaded", attach);
 
-  button.addEventListener("click", async event => {
+  button.addEventListener("click", event => {
     event.preventDefault();
     event.stopPropagation();
+    if (event.isTrusted) save(false);
+  });
+
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message?.type === "saveSoundCloud" && sender.id === chrome.runtime.id && !sender.tab &&
+        message.path === location.pathname) save(true);
+  });
+
+  async function save(fromToolbar) {
     const key = path();
     const previous = jobs.get(key);
-    if (!event.isTrusted || attachedPath !== key) return;
+    if (!button.isConnected || attachedPath !== key) return;
     if (previous?.running) return previous.cancel?.abort();
     const job = { running: true };
     jobs.set(key, job);
@@ -73,9 +82,29 @@
     try {
       update(tr("↓ Audio · 0%", "↓ Аудио · 0%"));
       let blob, ext;
-      if (track) {
+      if (!track) {
+        track = await publicTrack(key);
+        try {
+          ({ blob, ext } = await download(track, update));
+        } catch (error) {
+          if (error.message !== protectedAudio || !soundCloudRecorder.supported() ||
+              !document.querySelector(".playControls__play")) throw error;
+          if (!fromToolbar) {
+            job.recordTrack = track;
+            const seconds = Math.floor(track.full_duration / 1000);
+            const length = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+            update("● " + tr("Record", "Записать") + " " + length, tr(
+              "Click the extension icon to record this tab from the start. Use this button for repeat recordings.",
+              "Нажмите значок расширения для записи с начала. Для повторной записи нажмите эту кнопку."));
+            return;
+          }
+        }
+      }
+      if (!blob) {
+        if (key !== path()) return;
+        job.recordTrack = track;
         const controller = new AbortController();
-        update(tr("Share tab audio", "Разрешите звук вкладки"));
+        update(tr("Starting recording…", "Начинаю запись…"));
         const recording = await soundCloudRecorder.record(key, track.full_duration / 1000, controller.signal, percent => {
           job.cancel = controller;
           update("■ " + tr("Recording", "Запись") + " · " + percent + "%", tr("Cancel recording", "Отменить запись"));
@@ -84,9 +113,7 @@
         ext = recording.type === "audio/webm" ? "opus" : "m4a";
         update(tr("Saving ", "Сохранение ") + ext.toUpperCase() + "…");
         blob = await remux(recording, track.full_duration / 1000, track);
-      } else {
-        track = await publicTrack(key);
-        ({ blob, ext } = await download(track, update));
+        job.recordTrack = null;
       }
       const name = [track.user.username, track.title].join(" - ").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 160);
       const link = document.createElement("a");
@@ -97,15 +124,7 @@
       update("✓ " + ext.toUpperCase(), link.download);
     } catch (error) {
       const msg = error.message;
-      if (msg === protectedAudio && soundCloudRecorder.supported() && document.querySelector(".playControls__play")) {
-        job.recordTrack = track;
-        const seconds = Math.floor(track.full_duration / 1000);
-        const length = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-        update("● " + tr("Record", "Записать") + " " + length, tr(
-          "Record this tab from the start in real time. Select this tab with audio.",
-          "Запись с начала в реальном времени. Выберите эту вкладку со звуком."));
-      } else if (previous?.recordTrack) {
-        job.recordTrack = track;
+      if (job.recordTrack) {
         update(msg.slice(0, 38), tr("Retry recording", "Повторить запись"));
       } else if (msg === protectedAudio) update(msg, tr("SoundCloud only offers protected audio", "SoundCloud отдаёт только защищённое аудио"));
       else if (msg === unavailable) update(msg);
@@ -119,7 +138,7 @@
         refresh();
       }, job.recordTrack ? 120000 : 8000);
     }
-  });
+  }
 
   async function get(url, signal = AbortSignal.timeout(30000)) {
     const response = await fetch(url, { credentials: "omit", redirect: "error", signal });

@@ -54,7 +54,24 @@ async function handleVideo(message, sender) {
   return { ok: true };
 }
 
+// Chrome grants access to the clicked tab. Only its top frame can consume the audio.
+const soundCloudTrack = /^https:\/\/soundcloud\.com\/[^/?#]+\/[^/?#]+\/?(?:[?#]|$)/;
+if (api.tabCapture) {
+  api.action.onClicked.addListener(tab => {
+    if (!soundCloudTrack.test(tab.url)) return;
+    api.tabs.sendMessage(tab.id, { type: "saveSoundCloud", path: new URL(tab.url).pathname },
+      { frameId: 0 }).catch(() => {}); // The tab may have closed or navigated.
+  });
+}
+
 api.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type === "soundCloudAudio" && api.tabCapture) {
+    if (sender.frameId !== 0 || !sender.tab?.active || !soundCloudTrack.test(sender.url)) return;
+    const id = sender.tab.id;
+    api.tabCapture.getMediaStreamId({ targetTabId: id, consumerTabId: id })
+      .then(streamId => respond({ streamId }), () => respond({}));
+    return true;
+  }
   if (!["downloadVideo", "resolveXVideo", "downloadInstagram"].includes(message?.type)) return;
   handleVideo(message, sender).then(respond, error => respond({ error: error.message }));
   return true;

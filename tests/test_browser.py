@@ -59,13 +59,14 @@ class DownloadTest(unittest.TestCase):
             profile.name,
             channel=os.environ.get("TEST_BROWSER", "chrome"),
             headless=True,
-            args=["--enable-unsafe-extension-debugging"] + (["--auto-accept-this-tab-capture"] if capture_test else []),
+            args=["--enable-unsafe-extension-debugging"],
             ignore_default_args=["--disable-extensions"] + (["--mute-audio"] if capture_test else []),
             locale="ru-RU",
         )
         self.addCleanup(self.context.close)
         self.page = self.context.pages[0]
-        self.context.browser.new_browser_cdp_session().send("Extensions.loadUnpacked", {"path": str(self.unpacked)})
+        self.chrome = self.context.browser.new_browser_cdp_session()
+        self.extension_id = self.chrome.send("Extensions.loadUnpacked", {"path": str(self.unpacked)})["id"]
         session = self.context.new_cdp_session(self.page)
         version = session.send("Browser.getVersion")["product"].split("/")[-1]
         session.send("Network.setUserAgentOverride", {
@@ -391,6 +392,11 @@ class DownloadTest(unittest.TestCase):
         for seek, end in zip(seeks, [20, 40, 60]):
             self.assertTrue(end - 10 < seek < end)
 
+    def click_toolbar(self):
+        targets = self.chrome.send("Target.getTargets", {"filter": [{"type": "tab"}, {"exclude": True}]})
+        tab, = [t for t in targets["targetInfos"] if t["url"] == self.page.url]
+        self.chrome.send("Extensions.triggerAction", {"id": self.extension_id, "targetId": tab["targetId"]})
+
     def test_soundcloud(self):
         # The guest page has no download action. Its player is on a different song.
         site = "https://soundcloud.com"
@@ -411,7 +417,7 @@ class DownloadTest(unittest.TestCase):
                      "-frag_duration", "1000000", "-f", "mp4", "-")
         start = aac.index(b"moof") - 4
         headers = {"Access-Control-Allow-Origin": "*"}
-        tracks = ("first", "second", "locked", "preview", "missing", "other")
+        tracks = ("first", "second", "locked", "preview", "missing", "other", "toolbar")
         html = """<div class="fullHero"><h1 class="soundTitle__title">first</h1>
             <div class="fullHero__artwork"></div></div><div class="playControls">other</div>
             <script src="https://api-v2.soundcloud.com/app?client_id=fixture"></script>"""
@@ -452,7 +458,7 @@ class DownloadTest(unittest.TestCase):
             if url.startswith(cdn + "/second/"):
                 parts = {"init.mp4": aac[:start], "a": aac[start:len(aac)//2], "b": aac[len(aac)//2:]}
                 return route.fulfill(body=parts[url.split("/")[-1]], content_type="audio/mp4", headers=headers)
-            if url.startswith(cdn + "/first/"):
+            if url.startswith((cdn + "/first/", cdn + "/toolbar/")):
                 chunk = mp3[:len(mp3)//2] if url.endswith("/a") else mp3[len(mp3)//2:]
                 return route.fulfill(body=chunk, content_type="audio/mpeg", headers=headers)
             return route.abort()
@@ -494,6 +500,13 @@ class DownloadTest(unittest.TestCase):
         self.assertFalse(any(cookie for _, cookie in seen))
         self.assertFalse(any("utm_source" in url or "/download" in url for url, _ in seen))
         self.assertEqual(page.locator(".playControls").inner_text(), "other")
+        if not self.firefox:
+            switch("toolbar")
+            with page.expect_download(timeout=10000) as event:
+                self.click_toolbar()
+            self.assertEqual(event.value.suggested_filename, "Artist - toolbar.mp3")
+            self.assertEqual(event.value.path().read_bytes(), mp3)
+            self.assertEqual(tabs, [])
 
     def test_soundcloud_recording(self):
         # A completely local, synthetic stereo tone in a disposable Chrome tab.
@@ -560,9 +573,18 @@ class DownloadTest(unittest.TestCase):
             page.evaluate("value => {window.mode = value}", mode)
             if mode == "sound":
                 page.locator(".playControls__play").evaluate("b => b.classList.add('playing')")
-            button.click()
-            expect(button).to_have_text("● Записать 0:04")
-            button.click()
+                button.click()
+                expect(button).to_have_text("● Записать 0:04")
+                button.click()
+                expect(button).to_have_text("Нажмите значок расширения")
+                self.assertEqual(files, [])
+            if mode == "cancel":
+                # Chrome retains the toolbar grant for this tab on the same origin.
+                button.click()
+                expect(button).to_have_text("● Записать 0:04")
+                button.click()
+            else:
+                self.click_toolbar()
             expect(button).to_have_text(re.compile("■ Запись"), timeout=5000)
 
         with page.expect_download(timeout=12000) as event:
@@ -573,6 +595,7 @@ class DownloadTest(unittest.TestCase):
         info = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
             "stream=codec_name,channels,duration", "-of", "json", str(event.value.path())])
         audio, = json.loads(info)["streams"]
+        self.assertEqual(audio["channels"], 2)
         self.assertEqual(audio["codec_name"], "aac" if aac else "opus")
         self.assertAlmostEqual(float(audio["duration"]), 4, delta=0.25)
         self.assertEqual(files, ["Artist - Test Tone." + extension])
