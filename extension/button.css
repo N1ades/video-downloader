@@ -1,0 +1,62 @@
+.xgif-save {
+  box-sizing: border-box;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  gap: 4px;
+  min-height: 32px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.xgif-save svg { width: 16px; height: 16px; }
+.xgif-save:hover, .xgif-save:focus-visible { color: #1d9bf0; background: rgba(29,155,240,.12); }
+.xgif-save:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.xgif-save:disabled { cursor: progress; opacity: .7; }
+.ig-save-position { position: relative; }
+.ig-save-mp4 {
+  position: absolute;
+  z-index: 5;
+  top: 10px;
+  left: 10px;
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 11px;
+  background: rgba(0, 0, 0, .76);
+  color: #fff;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ig-save-mp4:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.ig-save-mp4:disabled { cursor: progress; }
+.yt-save-mp4 {
+  position: absolute;
+  z-index: 65;
+  top: 12px;
+  left: 12px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 20px;
+  background: rgba(15, 15, 15, .86);
+  color: white;
+  font: 600 14px/20px system-ui, sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.yt-save-mp4:hover { background: #303030; }
+.yt-save-mp4:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.yt-save-mp4:disabled { cursor: progress; }
+.ytp-autohide:not(.paused-mode) .yt-save-mp4:not(:focus):not([data-status]) { opacity: 0; pointer-events: none; }
+.ad-showing .yt-save-mp4:not([data-status]) { display: none; }
+@media (max-width: 480px) {
+  .xgif-save { flex-direction: column; min-width: 30px; gap: 0; padding: 2px; font-size: 10px; }
+  .xgif-save svg { width: 14px; height: 14px; }
+}

@@ -1,0 +1,76 @@
+name: Build and test
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Check JavaScript and build both ZIPs
+        run: |
+          for file in extension/*.js extension/vendor/*.mjs tests/*.mjs; do node --check "$file"; done
+          python scripts/build.py
+          cd dist
+          sha256sum --check SHA256SUMS.txt
+      - name: Set up browser tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install playwright==1.64.0 Pillow==12.1.1
+          python -m playwright install --with-deps firefox
+          google-chrome --version
+      - name: Test release packages in Chrome and Firefox
+        run: python tests/test_packages.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-packages
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-packages
+          path: dist
+      - name: Publish the tested files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        working-directory: dist
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "Video Downloader $GITHUB_REF_NAME" \
+            --notes "Save videos from YouTube, Instagram and X as MP4, or export GIFs from X.
+
+          **Chrome and Edge** — Extract \`video-downloader-chromium.zip\` and select the folder with **Load unpacked**.
+
+          **Firefox 140+** — Select \`video-downloader-firefox.zip\` in **Load Temporary Add-on**. Reload it after restarting Firefox.
+
+          [Installation and usage](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/README.md#install)" \
+            video-downloader-chromium.zip video-downloader-firefox.zip SHA256SUMS.txt

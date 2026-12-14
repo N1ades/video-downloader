@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="250" viewBox="0 0 1280 250" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Video Downloader</title>
+  <desc id="description">YouTube, Instagram and X. Video and audio tracks line up at the playhead.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2=".24">
+      <stop stop-color="#0E1120"/><stop offset="1" stop-color="#201F3B"/>
+    </linearGradient>
+    <pattern id="ruler" width="40" height="16" patternUnits="userSpaceOnUse">
+      <path d="M1 0v15M11 0v6M21 0v6M31 0v6" stroke="#595B7C" stroke-width="2"/>
+    </pattern>
+    <pattern id="strip" width="62" height="58" patternUnits="userSpaceOnUse">
+      <rect x="1" y="1" width="57" height="56" rx="8" fill="#A696FF"/>
+      <path d="M24 19l16 10-16 10Z" fill="#372A73"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="250" rx="22" fill="url(#background)"/>
+  <g transform="translate(48 61)">
+  <rect x="3" y="3" width="122" height="122" rx="33" fill="#121727" stroke="#38415A" stroke-width="4"/>
+  <path d="M37 33Q37 27 43 30L80 50Q85 53 80 56L43 76Q37 79 37 73Z" fill="#A594FF"/>
+  <path d="M93 41V80M78 66L93 81 108 66" fill="none" stroke="#78F8C0" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="26" y="92" width="76" height="9" rx="4.5" fill="#F5F7FF"/>
+  </g>
+  <g font-family="Inter,Segoe UI,Arial,sans-serif">
+    <text x="206" y="120" font-size="63" font-weight="700" letter-spacing="-2.5" fill="#F7F9FF">Video Downloader</text>
+    <text x="209" y="169" font-size="29" font-weight="500" fill="#C5C6E0">YouTube  ·  Instagram  ·  X</text>
+  </g>
+  <g transform="translate(789 36)">
+    <rect width="442" height="16" fill="url(#ruler)"/>
+    <g transform="translate(0 31)">
+      <rect width="434" height="58" fill="url(#strip)" opacity=".32"/>
+      <rect width="279" height="58" fill="url(#strip)"/>
+    </g>
+    <g transform="translate(2 142) scale(1 .63)" stroke-width="4" stroke-linecap="round">
+      <path d="M0 -20v40M8 -35v70M16 -36v72M24 -31v62M32 -38v76M40 -54v108M48 -60v120M56 -49v98M64 -35v70M72 -35v70M80 -40v80M88 -33v66M96 -15v30M104 -7v14M112 -15v30M120 -24v48M128 -19v38M136 -8v16M144 -10v20M152 -23v46M160 -27v54M168 -16v32M176 -6v12M184 -12v24M192 -23v46M200 -21v42M208 -9v18M216 -5v10M224 -15v30M232 -24v48M240 -17v34M248 -6v12M256 -9v18M264 -23v46M272 -31v62" stroke="#78F8C0"/>
+      <path d="M280 -24v48M288 -21v42M296 -32v64M304 -48v96M312 -49v98M320 -36v72M328 -30v60M336 -37v74M344 -40v80M352 -27v54M360 -10v20M368 -8v16M376 -20v40M384 -25v50M392 -17v34M400 -13v26M408 -26v52M416 -41v82M424 -42v84M432 -30v60M440 -26v52" stroke="#456663"/>
+    </g>
+    <path d="M271 -5h20v11l-10 10-10-10Z" fill="#fff"/>
+    <path d="M281 11v175" stroke="#fff" stroke-width="3"/>
+  </g>
+</svg>

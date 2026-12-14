@@ -1,0 +1,8 @@
+/dist/
+*.zip
+*.xpi
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+Thumbs.db
