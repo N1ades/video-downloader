@@ -23,7 +23,8 @@ const soundCloudRecorder = (() => {
 
   async function rewind(key, duration) {
     if (current() !== key) throw new Error(selectTrack);
-    if (playing()) player().click();
+    const wasPlaying = playing();
+    if (wasPlaying) player().click();
     const slider = controls(".playbackTimeline__progressWrapper");
     if (!slider || Math.abs(Number(slider.getAttribute("aria-valuemax")) - duration) > 1) {
       throw new Error(selectTrack);
@@ -39,7 +40,12 @@ const soundCloudRecorder = (() => {
     for (let i = 0; i < 30; i++) {
       if (current() !== key) throw new Error(interrupted);
       // The first audible frame may start a few milliseconds past zero.
-      if (!playing() && position(duration) < 0.05) return;
+      if (!playing() && position(duration) < 0.05) {
+        // Let samples queued before the pause drain from the tab's audio output.
+        if (wasPlaying) await new Promise(resolve => setTimeout(resolve, 180));
+        if (current() !== key || playing() || !(position(duration) < 0.05)) throw new Error(interrupted);
+        return;
+      }
       await new Promise(resolve => setTimeout(resolve, 50));
     }
     throw new Error(tr("Rewind to the start", "Перемотайте на начало"));

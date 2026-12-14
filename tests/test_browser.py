@@ -518,8 +518,14 @@ class DownloadTest(unittest.TestCase):
           bar.parentNode.onmousedown = () => bar.style.width = "0.004454%"
           const play = document.querySelector(".playControls__play")
           window.mode = "sound"
+          let pausedAt
           play.onclick = () => {
-            if (play.classList.contains("playing")) return
+            if (play.classList.contains("playing")) {
+              play.classList.remove("playing")
+              pausedAt = performance.now()
+              return
+            }
+            if (pausedAt && performance.now() - pausedAt < 100) throw new Error("Old audio still queued")
             if (parseFloat(bar.style.width) > 0.01) throw new Error("Missing rewind")
             play.classList.add("playing")
             const ac = new AudioContext()
@@ -552,6 +558,8 @@ class DownloadTest(unittest.TestCase):
         def start(mode):
             page.goto(url)
             page.evaluate("value => {window.mode = value}", mode)
+            if mode == "sound":
+                page.locator(".playControls__play").evaluate("b => b.classList.add('playing')")
             button.click()
             expect(button).to_have_text("● Записать 0:04")
             button.click()
