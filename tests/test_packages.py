@@ -13,8 +13,8 @@ if __name__ == "__main__":
     for browser in ("chrome", "firefox"):
         tests = COMMON.copy()
         if browser == "chrome":
-            # These two fixtures inspect the Chromium service worker directly.
-            tests.extend(["instagram_carousel_in_feed", "instagram_reels_and_fallbacks"])
+            # These fixtures use Chromium tab audio capture or inspect its service worker.
+            tests.extend(["soundcloud_recording", "instagram_carousel_in_feed", "instagram_reels_and_fallbacks"])
         print(f"Testing {browser}", flush=True)
         subprocess.run(
             [sys.executable, "-B", str(Path(__file__).with_name("test_browser.py")), "-v",

@@ -54,12 +54,13 @@ class DownloadTest(unittest.TestCase):
             self.unpacked = Path(profile.name) / "unpacked"
             with zipfile.ZipFile(dist / "video-downloader-chromium.zip") as archive:
                 archive.extractall(self.unpacked)
+        capture_test = self._testMethodName == "test_soundcloud_recording"
         self.context = pw.chromium.launch_persistent_context(
             profile.name,
             channel=os.environ.get("TEST_BROWSER", "chrome"),
             headless=True,
-            args=["--enable-unsafe-extension-debugging"],
-            ignore_default_args=["--disable-extensions"],
+            args=["--enable-unsafe-extension-debugging"] + (["--auto-accept-this-tab-capture"] if capture_test else []),
+            ignore_default_args=["--disable-extensions"] + (["--mute-audio"] if capture_test else []),
             locale="ru-RU",
         )
         self.addCleanup(self.context.close)
@@ -493,6 +494,87 @@ class DownloadTest(unittest.TestCase):
         self.assertFalse(any(cookie for _, cookie in seen))
         self.assertFalse(any("utm_source" in url or "/download" in url for url, _ in seen))
         self.assertEqual(page.locator(".playControls").inner_text(), "other")
+
+    def test_soundcloud_recording(self):
+        # A completely local, synthetic stereo tone in a disposable Chrome tab.
+        page = self.page
+        url = "https://soundcloud.com/artist/locked"
+        track = {
+            "user": {"username": "Artist"}, "id": 25, "title": "Test Tone", "streamable": True,
+            "permalink_url": url, "sharing": "public", "full_duration": 4000,
+            "media": {"transcodings": [{"duration": 4000, "format": {"protocol": "ctr-encrypted-hls"}}]},
+        }
+        html = """<div class="fullHero"><h1 class="soundTitle__title">Test Tone</h1>
+          <div class="fullHero__artwork"></div></div>
+          <div class="playControls">
+            <a class="playbackSoundBadge__titleLink" href="/artist/locked">Test Tone</a>
+            <button class="playControls__play">Play</button>
+            <div class="playbackTimeline__progressWrapper" aria-valuemax="4">
+              <div class="playbackTimeline__progressBar" style="width: 25%"></div>
+            </div>
+          </div>
+          <script>
+          const bar = document.querySelector(".playbackTimeline__progressBar")
+          bar.parentNode.onmousedown = () => bar.style.width = "0%"
+          const play = document.querySelector(".playControls__play")
+          window.mode = "sound"
+          play.onclick = () => {
+            if (play.classList.contains("playing")) return
+            if (bar.style.width !== "0%") throw new Error("Missing rewind")
+            play.classList.add("playing")
+            const ac = new AudioContext()
+            const oscillator = ac.createOscillator()
+            const gain = ac.createGain()
+            gain.gain.value = mode === "silent" ? 0 : 0.006
+            oscillator.connect(gain).connect(ac.destination)
+            oscillator.start()
+            const start = performance.now()
+            const tick = setInterval(() => {
+              const ms = performance.now() - start
+              bar.style.width = Math.min(100, ms / 40) + "%"
+              if (mode === "skip" && ms > 500) document.querySelector("a").href = "/artist/next"
+              if (ms > 4000) {
+                oscillator.stop()
+                ac.close()
+                play.classList.remove("playing")
+                clearInterval(tick)
+              }
+            }, 25)
+          }
+          </script>"""
+        data = json.dumps([{"hydratable": "sound", "data": track}])
+        page.route("https://**/*", lambda route: route.fulfill(
+            content_type="text/html", body=html + f"<script>window.__sc_hydration = {data};</script>"))
+        files = []
+        page.on("download", lambda d: files.append(d.suggested_filename))
+        button = page.locator(".sc-save-audio")
+
+        def start(mode):
+            page.goto(url)
+            page.evaluate("value => {window.mode = value}", mode)
+            button.click()
+            expect(button).to_have_text("● Записать 0:04")
+            button.click()
+            expect(button).to_have_text(re.compile("■ Запись"), timeout=5000)
+
+        with page.expect_download(timeout=12000) as event:
+            start("sound")
+            expect(button).to_have_text("✓ M4A", timeout=8000)
+        info = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+            "stream=codec_name,channels,duration", "-of", "json", str(event.value.path())])
+        audio, = json.loads(info)["streams"]
+        self.assertEqual(audio["codec_name"], "aac")
+        self.assertAlmostEqual(float(audio["duration"]), 4, delta=0.25)
+        self.assertEqual(files, ["Artist - Test Tone.m4a"])
+        self.assertEqual(len(self.context.pages), 1)
+        start("skip")
+        expect(button).to_have_text("Воспроизведение прервано")
+        start("cancel")
+        button.click()
+        expect(button).to_have_text("Отменено")
+        start("silent")
+        expect(button).to_have_text("Нет звука вкладки", timeout=6000)
+        self.assertEqual(len(files), 1)
 
     def test_youtube(self):
         self.check_youtube_download()

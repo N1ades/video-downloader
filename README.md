@@ -41,18 +41,27 @@ To update, replace the files in the same folder, click **Reload** on the extensi
 | **Instagram** | Click **↓ MP4** in the upper left of a post or Reel. For a carousel, first bring the video slide into view. | The available MP4, including audio when present. |
 | **X** | Click **↓ MP4** or **↓ GIF** in the action row below the post. Numbers identify attachments. | An MP4 or a silent looping GIF. Animated GIF posts have a **↓ GIF** button. |
 
-**SoundCloud** works without signing in or starting playback. The button saves the track on the page, even when the bottom player is playing something else. It fetches the public stream without account cookies and keeps the existing audio quality. The format depends on the stream. Keep the tab open until the browser starts saving the file.
+**SoundCloud** downloads full public streams without signing in or starting playback. The button saves the track on the page, even when the bottom player is playing something else. It fetches the stream without account cookies and keeps the existing audio quality. Keep the tab open until the browser starts saving the file.
 
 YouTube progress appears on the button. Keep the tab open until the browser starts saving the file. You can continue watching or switch videos within YouTube. The extension buffers the selected video in a separate silent player on the same page and joins the original tracks without re-encoding. Quality follows YouTube’s automatic selection.
 
 For video-to-GIF conversions on X, the extension preserves the aspect ratio, limits the long edge to 640 pixels and samples up to 12 frames per second. It samples long clips less often. GIF posts keep their original dimensions.
+
+### Record SoundCloud tab audio in Chrome
+
+When only protected streams are listed, **↓ Audio** may change to **● Record** with the track length. This optional mode saves a real-time recording as M4A. It works only when the browser allows tab audio capture.
+
+1. Make sure the track plays and its title appears in the bottom player. You can pause it.
+2. Click **● Record**. Choose **this SoundCloud tab** in Chrome, enable **Share tab audio** and confirm. The extension checks the selected tab, drops the video track and records only tab audio. It never requests the microphone.
+3. Playback restarts from the beginning. Keep the tab open and let the track play through. Click **■ Recording** to cancel and discard the recording.
 
 ## Troubleshooting
 
 - **No button after installing or updating?** Refresh the page with F5. Check site access and hover over the video. On Firefox, check that the temporary add-on is still loaded.
 - **Retry** — Hover over the button for the full error. Reloading or closing a tab interrupts a download. If a track is incomplete, try again with the page open.
 - **No MP4 available** — Some Instagram posts do not expose an MP4. Ongoing YouTube broadcasts and protected streams are unsupported.
-- **Protected** or **No full public stream** — SoundCloud only offers encrypted audio, a preview, or no supported stream to signed-out listeners. The extension skips the track.
+- **Protected** or **No full public stream** — No complete supported stream is available. The optional recording mode requires Chrome with tab audio and AAC recording support.
+- **No tab audio** — Check that the player is audible and that you shared tab audio. Some content plays through the speakers while the browser supplies silence to the recorder. The extension discards silent recordings.
 - **Reporting a bug** — [Open an issue](https://github.com/N1ades/video-downloader/issues/new) with your browser, extension version, the button message and a public example if available.
 
 ## Permissions and privacy
@@ -81,7 +90,7 @@ The tests load both ZIPs in disposable profiles and use local fixtures. They che
 
 ### Releases
 
-GitHub Actions checks pull requests and pushes to `master`. To publish a version, update `extension/manifest.json`, commit it, then push the matching tag, for example `v1.6.0`. The workflow rejects version mismatches, tests both packages and attaches the tested ZIPs and their checksums to a GitHub Release.
+GitHub Actions checks pull requests and pushes to `master`. To publish a version, update `extension/manifest.json`, commit it, then push the matching tag, for example `v1.7.0`. The workflow rejects version mismatches, tests both packages and attaches the tested ZIPs and their checksums to a GitHub Release.
 
 ### Third-party software
 

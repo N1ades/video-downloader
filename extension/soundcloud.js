@@ -32,7 +32,8 @@
     if (button.textContent !== text) button.textContent = text;
     button.title = job?.title || label;
     button.setAttribute("aria-label", button.title);
-    button.disabled = !!job?.running;
+    button.disabled = !!job?.running && !job.cancel;
+    button.toggleAttribute("data-recording", !!job?.cancel);
   }
 
   let attachedPath;
@@ -59,17 +60,34 @@
     event.preventDefault();
     event.stopPropagation();
     const key = path();
-    if (!event.isTrusted || jobs.get(key)?.running || attachedPath !== key) return;
+    const previous = jobs.get(key);
+    if (!event.isTrusted || attachedPath !== key) return;
+    if (previous?.running) return previous.cancel?.abort();
     const job = { running: true };
     jobs.set(key, job);
     function update(text, title = text) {
       Object.assign(job, { text, title });
       if (key === path()) refresh();
     }
+    let track = previous?.recordTrack;
     try {
       update(tr("↓ Audio · 0%", "↓ Аудио · 0%"));
-      const track = await publicTrack(key);
-      const { blob, ext } = await download(track, update);
+      let blob, ext;
+      if (track) {
+        const controller = new AbortController();
+        update(tr("Share tab audio", "Разрешите звук вкладки"));
+        const recording = await soundCloudRecorder.record(key, track.full_duration / 1000, controller.signal, percent => {
+          job.cancel = controller;
+          update("■ " + tr("Recording", "Запись") + " · " + percent + "%", tr("Cancel recording", "Отменить запись"));
+        });
+        job.cancel = null;
+        update(tr("Saving M4A…", "Сохранение M4A…"));
+        blob = await remux(recording, track.full_duration / 1000, track);
+        ext = "m4a";
+      } else {
+        track = await publicTrack(key);
+        ({ blob, ext } = await download(track, update));
+      }
       const name = [track.user.username, track.title].join(" - ").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 160);
       const link = document.createElement("a");
       link.download = name + "." + ext;
@@ -79,16 +97,27 @@
       update("✓ " + ext.toUpperCase(), link.download);
     } catch (error) {
       const msg = error.message;
-      if (msg === protectedAudio) update(msg, tr("SoundCloud only offers protected audio", "SoundCloud отдаёт только защищённое аудио"));
+      if (msg === protectedAudio && soundCloudRecorder.supported() && document.querySelector(".playControls__play")) {
+        job.recordTrack = track;
+        const seconds = Math.floor(track.full_duration / 1000);
+        const length = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+        update("● " + tr("Record", "Записать") + " " + length, tr(
+          "Record this tab from the start in real time. Select this tab with audio.",
+          "Запись с начала в реальном времени. Выберите эту вкладку со звуком."));
+      } else if (previous?.recordTrack) {
+        job.recordTrack = track;
+        update(msg.slice(0, 38), tr("Retry recording", "Повторить запись"));
+      } else if (msg === protectedAudio) update(msg, tr("SoundCloud only offers protected audio", "SoundCloud отдаёт только защищённое аудио"));
       else if (msg === unavailable) update(msg);
       else update(tr("Retry", "Повторить"), msg);
     } finally {
+      job.cancel = null;
       job.running = false;
       refresh();
       setTimeout(() => {
         if (jobs.get(key) === job) jobs.delete(key);
         refresh();
-      }, 8000);
+      }, job.recordTrack ? 120000 : 8000);
     }
   });
 
