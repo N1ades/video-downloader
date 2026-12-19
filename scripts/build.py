@@ -28,12 +28,13 @@ def build():
     for browser in ("chromium", "firefox"):
         config = manifest.copy()
         if browser == "firefox":
+            config["name"] = "Video Downloader: YouTube, SoundCloud, IG, X"
             config.pop("action")
             config["permissions"] = [p for p in config["permissions"] if p not in ("activeTab", "tabCapture")]
             config["background"] = {"scripts": ["video.js", "background.js"]}
             config["browser_specific_settings"] = {"gecko": {
                 "id": "video-downloader@n1ades.github.io",
-                "strict_min_version": "140.0",
+                "strict_min_version": "142.0",
                 "data_collection_permissions": {"required": ["none"]},
             }}
         files["manifest.json"] = (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode()
