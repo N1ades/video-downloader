@@ -9,8 +9,11 @@ function xVideoSource(value) {
     if (thumb) return { id: thumb[1] };
   }
   if (url.origin === "https://video.twimg.com" && !url.username && !url.password) {
-    const path = /^\/(?:amplify_video|ext_tw_video)\/(\d+)\/(?:pu\/)?(vid|pl)\/.+\.(mp4|m3u8)$/.exec(url.pathname);
-    if (path) return { id: path[1], url: path[2] === "vid" && path[3] === "mp4" ? url.href : null };
+    const path = /^\/(?:amplify_video|ext_tw_video)\/(\d+)\/(?:p[ur]\/)?(vid|pl)\/(.+)\.(mp4|m3u8)$/.exec(url.pathname);
+    if (path) {
+      const progressive = path[2] === "vid" && path[4] === "mp4" && !/^(?:[^/]+\/)?\d+\/\d+\//.test(path[3]);
+      return { id: path[1], url: progressive ? url.href : null };
+    }
   }
   return null;
 }

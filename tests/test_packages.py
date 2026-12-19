@@ -6,7 +6,7 @@ import sys
 
 COMMON = [
     "youtube_buffer_events", "youtube_interrupted_av1", "youtube_player_error",
-    "youtube", "feed_recycling", "instagram_controls", "soundcloud",
+    "youtube", "feed_recycling", "x_video_page_sources", "instagram_controls", "soundcloud",
 ]
 
 if __name__ == "__main__":

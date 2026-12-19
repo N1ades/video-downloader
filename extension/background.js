@@ -30,9 +30,8 @@ async function resolveXVideo({ postId, mediaId, directUrl }) {
   if (!/^\d+$/.test(mediaId)) throw new Error("Invalid video");
   const direct = xVideoSource(directUrl);
   let url = direct?.id === mediaId ? direct.url : null;
-  if (/^\d+$/.test(postId)) {
-    try { url = await bestVideoUrl(postId, mediaId); }
-    catch (error) { if (!url) throw error; }
+  if (!url && /^\d+$/.test(postId)) {
+    url = await bestVideoUrl(postId, mediaId);
   }
   if (!url) throw new Error("No downloadable video source");
   return url;

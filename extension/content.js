@@ -6,7 +6,7 @@
   };
   const articleButtons = new WeakMap();
   const mediaSelector = 'video, video source, img[src*="_video_thumb/"]';
-  const postPath = /^\/([\w]+)\/status\/(\d+)\/?$/;
+  const postPath = /^\/([\w]+)\/status\/(\d+)(?:\/history)?\/?$/;
 
   function gifKey(value) {
     if (!value) return null;
@@ -30,6 +30,33 @@
       if (match) return { id: match[2], stem: match[1] + "-" + match[2] };
     }
     return null;
+  }
+
+  function inspectXVideo(article, mediaId) {
+    let target = article;
+    if (article) {
+      for (const node of article.querySelectorAll(mediaSelector)) {
+        if (node.closest("article") !== article) continue;
+        const info = xVideoSource(node.poster) || xVideoSource(node.src) || xVideoSource(node.currentSrc);
+        if (info?.id === mediaId) {
+          target = node;
+          break;
+        }
+      }
+    }
+    if (!target?.isConnected) return "";
+    target.dataset.xSaveMediaId = mediaId;
+    delete target.dataset.xSaveUrl;
+    try {
+      target.dispatchEvent(new Event("x-save-inspect"));
+      const parsed = xVideoSource(target.dataset.xSaveUrl);
+      return parsed?.id === mediaId && parsed.url ? parsed.url : "";
+    } catch {
+      return "";
+    } finally {
+      delete target.dataset.xSaveMediaId;
+      delete target.dataset.xSaveUrl;
+    }
   }
 
   function createButton(format, mediaId, isVideo) {
@@ -60,9 +87,10 @@
       try {
         let url = "https://video.twimg.com/tweet_video/" + mediaId + ".mp4";
         if (isVideo) {
+          const directUrl = inspectXVideo(button.closest("article"), mediaId) || button.dataset.directUrl;
           const result = await (globalThis.browser ?? chrome).runtime.sendMessage({
             type: format === "GIF" ? "resolveXVideo" : "downloadVideo", mediaId, filename,
-            postId: button.dataset.postId, directUrl: button.dataset.directUrl,
+            postId: button.dataset.postId, directUrl,
           });
           if (!result?.ok) throw new Error(result?.error || "Video download failed");
           url = result.url;
@@ -120,7 +148,7 @@
     if (!attachments.size) return;
     const group = Array.from(article.querySelectorAll('[role="group"]')).find(el =>
       el.closest("article") === article &&
-      el.querySelector('[data-testid="reply"], [data-testid="like"], [href*="in_reply_to="]'));
+      el.querySelector('[data-testid="reply"], [data-testid="like"], [data-engagement-action="reply"], [data-engagement-action="like"], [href*="in_reply_to="]'));
     const destination = group || article;
     const post = postInfo(article);
     let previous = null;

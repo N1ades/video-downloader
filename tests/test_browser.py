@@ -865,6 +865,105 @@ class DownloadTest(unittest.TestCase):
         self.assertEqual(button.get_attribute("data-filename"), "Another-456.gif")
         expect(video_button).to_have_count(0)
 
+    def test_x_video_page_sources(self):
+        page = self.page
+        media_id = "2134035685128687616"
+        post_id = "2134035840456343599"
+        low_mp4 = f"https://video.twimg.com/amplify_video/{media_id}/vid/avc1/320x482/low.mp4?tag=29"
+        hd_mp4 = f"https://video.twimg.com/amplify_video/{media_id}/vid/avc1/1080x1632/high.mp4?tag=29"
+        init_mp4 = f"https://video.twimg.com/amplify_video/{media_id}/vid/avc1/0/0/1080x1632/init.mp4"
+        fiber_id = "2127798569922904064"
+        fiber_mp4 = f"https://video.twimg.com/amplify_video/{fiber_id}/vid/avc1/480x528/fiber.mp4?tag=29"
+        xhr_id = "2127798569922904099"
+        xhr_mp4 = f"https://video.twimg.com/ext_tw_video/{xhr_id}/pu/vid/avc1/720x1280/xhr.mp4?tag=12"
+        page.route("https://pbs.twimg.com/**", lambda route: route.abort())
+        page.route("https://api.x.com/graphql/test/TweetResultByRestId", lambda route: route.fulfill(
+            content_type="application/json",
+            headers={"Access-Control-Allow-Origin": "https://x.com"},
+            body=json.dumps({
+                "data": {"tweet_result_by_rest_id": {"result": {"media_entities2": [{"video_info": {"variants": [
+                    {"content_type": "application/x-mpegURL", "url": f"https://video.twimg.com/amplify_video/{media_id}/pl/master.m3u8?tag=29"},
+                    {"bitrate": 632000, "content_type": "video/mp4", "url": low_mp4},
+                    {"bitrate": 99999999, "content_type": "video/mp4", "url": init_mp4},
+                    {"bitrate": 10368000, "content_type": "video/mp4", "url": hd_mp4},
+                ]}}]}}}
+            }),
+        ))
+        page.route("https://x.com/i/api/graphql/test/HomeTimeline", lambda route: route.fulfill(
+            content_type="application/json",
+            body=json.dumps({"variants": [{"bitrate": 2176000, "content_type": "video/mp4", "url": xhr_mp4}]}),
+        ))
+        page.route("https://x.com/minima_ai/status/*", lambda route: route.fulfill(
+            content_type="text/html",
+            body=f"""<main><article>
+              <a href="/minima_ai/status/{post_id}/history"><time>Edited</time></a>
+              <div id="player1"><video poster="https://pbs.twimg.com/amplify_video_thumb/{media_id}/img/thumb?format=jpg" src="blob:https://x.com/1"></video></div>
+              <div id="player2"><video poster="https://pbs.twimg.com/amplify_video_thumb/{fiber_id}/img/thumb?format=jpg" src="blob:https://x.com/2"></video></div>
+              <div id="player3"><video poster="https://pbs.twimg.com/ext_tw_video_thumb/{xhr_id}/img/thumb?format=jpg" src="blob:https://x.com/3"></video></div>
+              <div role="group" id="actions"><div data-engagement-action="reply"></div><div data-engagement-action="like"></div></div>
+            </article>
+            <script>
+              document.getElementById("player2").__reactFiber$test = {{
+                memoizedProps: {{ progressiveSrc: "{fiber_mp4}" }},
+                return: null,
+              }};
+              window.__loaded = Promise.all([
+                fetch("https://api.x.com/graphql/test/TweetResultByRestId").then(r => r.json()),
+                new Promise((ok, fail) => {{
+                  const xhr = new XMLHttpRequest();
+                  xhr.open("GET", "/i/api/graphql/test/HomeTimeline");
+                  xhr.onload = ok;
+                  xhr.onerror = fail;
+                  xhr.send();
+                }}),
+              ]);
+            </script></main>""",
+        ))
+        page.goto(f"https://x.com/minima_ai/status/{post_id}")
+        page.evaluate("window.__loaded")
+        actions = page.locator("#actions")
+        mp4_1 = actions.get_by_role("button", name="Скачать видео 1", exact=True)
+        expect(mp4_1).to_have_count(1)
+        self.assertEqual(mp4_1.get_attribute("data-filename"), f"minima_ai-{post_id}-1.mp4")
+
+        def inspect(selector, target_id):
+            return page.locator(selector).evaluate("""(node, id) => {
+              node.dataset.xSaveMediaId = id;
+              delete node.dataset.xSaveUrl;
+              node.dispatchEvent(new Event("x-save-inspect"));
+              return node.dataset.xSaveUrl || "";
+            }""", target_id)
+
+        self.assertEqual(inspect("#player1 video", media_id), hd_mp4)
+        self.assertEqual(inspect("#player2 video", fiber_id), fiber_mp4)
+        self.assertEqual(inspect("#player3 video", xhr_id), xhr_mp4)
+
+        if not self.firefox:
+            workers = [w for w in self.context.service_workers if w.url.startswith("chrome-extension://")]
+            worker = workers[0] if workers else self.context.wait_for_event("serviceworker")
+            worker.evaluate("""() => {
+              globalThis.syndicationCalls = 0;
+              const origFetch = globalThis.fetch;
+              globalThis.fetch = (url, ...rest) => {
+                if (String(url).includes("syndication.twimg.com")) {
+                  globalThis.syndicationCalls++;
+                  return Promise.resolve(new Response('{"error":"Forbidden."}', { status: 403 }));
+                }
+                return origFetch(url, ...rest);
+              };
+              chrome.downloads.download = async ({ url, filename }) => {
+                globalThis.requestedXClip = [url, filename];
+                return 1;
+              };
+            }""")
+            mp4_1.click()
+            expect(mp4_1).to_have_text("MP4 1")
+            self.assertEqual(worker.evaluate("globalThis.requestedXClip"), [hd_mp4, f"minima_ai-{post_id}-1.mp4"])
+            actions.get_by_role("button", name="Скачать видео 2", exact=True).click()
+            expect(actions.get_by_role("button", name="Скачать видео 2", exact=True)).to_have_text("MP4 2")
+            self.assertEqual(worker.evaluate("globalThis.requestedXClip"), [fiber_mp4, f"minima_ai-{post_id}-2.mp4"])
+            self.assertEqual(worker.evaluate("globalThis.syndicationCalls"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

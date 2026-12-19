@@ -72,7 +72,7 @@ The toolbar icon works even if the cover art is missing. In that case, progress 
 
 The Chromium build uses `activeTab` and `tabCapture` to record audio from the SoundCloud tab you select with the toolbar icon. It never requests the microphone, video capture or system audio. Firefox supports direct SoundCloud downloads only.
 
-The extension adds controls on YouTube, SoundCloud, Instagram and X. It uses the downloads permission to save MP4 files and contacts X’s public embed service at `cdn.syndication.twimg.com` with the selected post ID to look up video quality. Instagram may load the selected post’s embed page. Media requests go to the sites and their media hosts. The extension has no analytics or external conversion service.
+The extension adds controls on YouTube, SoundCloud, Instagram and X. It uses the downloads permission to save MP4 files, reads X video variants from the page when available, and falls back to X’s public embed service at `cdn.syndication.twimg.com` if needed. Instagram may load the selected post’s embed page. Media requests go to the sites and their media hosts. The extension has no analytics or external conversion service.
 
 ## Build and test
 

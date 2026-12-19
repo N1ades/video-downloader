@@ -19,7 +19,7 @@ def build():
     files = {path: (SOURCE / path).read_bytes() for path in [
         "background.js", "button.css", "content.js", "convert.js", "gif.js",
         "instagram-page.js", "instagram.js", "soundcloud-record.js", "soundcloud.js",
-        "video.js", "youtube-page.js", "youtube.js",
+        "video.js", "x-page.js", "youtube-page.js", "youtube.js",
         *manifest["icons"].values(),
         "vendor/mediabunny-1.66.7.mjs", "vendor/mediabunny-LICENSE.txt",
     ]}
