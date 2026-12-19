@@ -124,8 +124,8 @@
         try {
           ({ blob, ext } = await download(track, update));
         } catch (error) {
-          if (error.message !== protectedAudio || !soundCloudRecorder.supported() ||
-              !document.querySelector(".playControls__play")) throw error;
+          if (error.message !== protectedAudio || typeof soundCloudRecorder === "undefined" ||
+              !soundCloudRecorder.supported() || !document.querySelector(".playControls__play")) throw error;
           if (!fromToolbar) {
             job.recordTrack = track;
             const seconds = Math.floor(track.full_duration / 1000);

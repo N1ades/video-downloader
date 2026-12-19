@@ -49,6 +49,39 @@ def build():
         print(f"{archive.name}  v{version}  {digest}")
     (DIST / "SHA256SUMS.txt").write_bytes("".join(checksums).encode())
 
+    # Store-compliant Chromium package: omits YouTube and tab-audio recording.
+    store_dir = DIST / "store"
+    store_dir.mkdir(exist_ok=True)
+    store_config = manifest.copy()
+    store_config["name"] = "Video Downloader for SoundCloud, Instagram and X"
+    store_config["description"] = "Save MP4 videos from Instagram and X, public SoundCloud audio as MP3 or M4A, and looping GIFs from X."
+    store_config.pop("action", None)
+    store_config["permissions"] = ["downloads"]
+    store_config["web_accessible_resources"] = [{
+        "resources": ["vendor/mediabunny-1.66.7.mjs"],
+        "matches": ["https://soundcloud.com/*"],
+    }]
+    store_config["content_scripts"] = [
+        {**script, "js": [f for f in script["js"] if f != "soundcloud-record.js"]}
+        if "js" in script else script
+        for script in manifest["content_scripts"]
+        if not any("youtube.com" in m for m in script["matches"])
+    ]
+    store_files = {
+        name: data for name, data in files.items()
+        if name not in ("manifest.json", "youtube.js", "youtube-page.js", "soundcloud-record.js")
+    }
+    store_files["manifest.json"] = (json.dumps(store_config, indent=2, ensure_ascii=False) + "\n").encode()
+    store_archive = store_dir / "video-downloader-chrome-store.zip"
+    with zipfile.ZipFile(store_archive, "w") as out:
+        for name, data in sorted(store_files.items()):
+            entry = zipfile.ZipInfo(name)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            out.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+    store_digest = hashlib.sha256(store_archive.read_bytes()).hexdigest()
+    print(f"store/{store_archive.name}  v{version}  {store_digest}")
+
 
 if __name__ == "__main__":
     build()
